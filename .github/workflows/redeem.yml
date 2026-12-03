@@ -1,0 +1,53 @@
+name: 礼包码兑换（一次性）
+
+# 独立的礼包码 / 礼品卡兑换入口：只在手动触发时运行，不影响每日签到定时任务。
+# 兑换码是一次性消耗品，本工作流全程不自动重试。
+
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: '兑换码（XXXXX-XXXXX-XXXXX-XXXXX）'
+        type: string
+        required: true
+      email:
+        description: '只兑换这个邮箱（精确匹配，必须填；避免误兑其他账号）'
+        type: string
+        required: true
+      dry_run:
+        description: '演练模式（只解析账号，不提交兑换，不消耗兑换码）'
+        type: choice
+        options:
+          - 'no'
+          - 'yes'
+        default: 'no'
+
+permissions:
+  contents: read
+
+jobs:
+  redeem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run redeem
+        env:
+          COOKIES: ${{ secrets.COOKIES }}
+          GLADOS_COOKIES: ${{ secrets.GLADOS_COOKIES }}
+          DOMAINS: ${{ secrets.DOMAINS }}
+          REDEEM_CODE: ${{ inputs.code }}
+          REDEEM_EMAIL: ${{ inputs.email }}
+          DRY_RUN: ${{ inputs.dry_run == 'yes' }}
+        run: python redeem.py
